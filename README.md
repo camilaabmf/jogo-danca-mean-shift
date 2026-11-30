@@ -13,7 +13,7 @@ limiar em HSV e limpa com morfologia (erosão + dilatação).
 - [x] Etapa 1 – captura da webcam (`captura.py`)
 - [x] Etapa 2 – calibração HSV das duas cores (`calibrar_hsv.py`)
 - [x] Etapa 3 – limpeza morfológica (`mascaras.py`)
-- [ ] Etapa 4 – núcleo do Mean Shift
+- [x] Etapa 4 – núcleo do Mean Shift (`meanshift.py`, `rastreamento.py`, `testes_meanshift.py`)
 - [ ] Etapa 5 – visualização (densidade, curvas de nível, gradiente)
 - [ ] Etapa 6 – roteiro da coreografia sincronizado com a música
 - [ ] Etapa 7 – pontuação e placar
@@ -45,6 +45,22 @@ pip install -r requirements.txt
 
    Teclas: `q` sai, `m` mostra/esconde as máscaras (antes | depois da limpeza),
    `p` salva prints.
+
+3. **Rastrear as mãos com o Mean Shift**:
+
+   ```bash
+   python rastreamento.py
+   ```
+
+   Teclas: `q` sai, `+`/`-` mudam a largura de banda mínima h (em manchas grandes o h
+   usado cresce com o tamanho da mancha), `t` mostra/esconde a
+   trajetória da subida de gradiente, `p` salva print.
+
+4. **Conferir a matemática** (integral = 1, gradiente, m(x) = h²∇f/f):
+
+   ```bash
+   python testes_meanshift.py
+   ```
 
 > A calibração depende da iluminação: cada pessoa provavelmente vai precisar
 > recalibrar no próprio ambiente.
