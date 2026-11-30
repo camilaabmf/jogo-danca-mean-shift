@@ -14,7 +14,7 @@ limiar em HSV e limpa com morfologia (erosão + dilatação).
 - [x] Etapa 2 – calibração HSV das duas cores (`calibrar_hsv.py`)
 - [x] Etapa 3 – limpeza morfológica (`mascaras.py`)
 - [x] Etapa 4 – núcleo do Mean Shift (`meanshift.py`, `rastreamento.py`, `testes_meanshift.py`)
-- [ ] Etapa 5 – visualização (densidade, curvas de nível, gradiente)
+- [x] Etapa 5 – visualização (densidade, curvas de nível, gradiente) (`visualizacao.py`)
 - [ ] Etapa 6 – roteiro da coreografia sincronizado com a música
 - [ ] Etapa 7 – pontuação e placar
 
@@ -61,6 +61,19 @@ pip install -r requirements.txt
    ```bash
    python testes_meanshift.py
    ```
+
+5. **Gerar as figuras da matemática** (salvas em `figuras/`):
+
+   ```bash
+   python visualizacao.py --exemplo           # cena sintética, sem webcam
+   python visualizacao.py --luva magenta      # webcam: ESPAÇO congela o quadro
+   ```
+
+   Gera: máscaras antes/depois, superfície 3D de f(x, y), curvas de nível com
+   o campo ∇f e as subidas do Mean Shift, e o efeito de h no número de modas.
+   `--h 40` muda a largura de banda mínima (para objetos grandes o h cresce
+   com o tamanho, como no rastreamento); `--h-fixo` usa exatamente esse valor;
+   `--sem-janela` só salva os PNGs.
 
 > A calibração depende da iluminação: cada pessoa provavelmente vai precisar
 > recalibrar no próprio ambiente.

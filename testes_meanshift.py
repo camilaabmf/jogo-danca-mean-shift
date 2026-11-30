@@ -26,7 +26,10 @@ def teste_integral_igual_a_1():
     dA = (xs[1] - xs[0]) * (ys[1] - ys[0])
     integral = Z.sum() * dA
     assert abs(integral - 1) < 1e-3, integral
-    print(f"OK  integral de f sobre R² ≈ {integral:.6f}")
+    g, massas = agrupar(pts, 50)  # com massas a integral também deve dar 1
+    _, _, Zm = densidade_grade(g, h, xs, ys, massas)
+    assert abs(Zm.sum() * dA - 1) < 1e-3, Zm.sum() * dA
+    print(f"OK  integral de f sobre R² ≈ {integral:.6f} (também com massas)")
 
 
 def teste_gradiente_vs_diferencas_finitas():
