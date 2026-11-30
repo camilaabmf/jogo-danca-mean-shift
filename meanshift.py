@@ -60,13 +60,14 @@ def gradiente(x, pontos, h, massas=None):
     return (w[:, None] * (pontos - x)).sum(axis=0) / (2.0 * np.pi * h**4 * n)
 
 
-def densidade_grade(pontos, h, xs, ys):
+def densidade_grade(pontos, h, xs, ys, massas=None):
     """f avaliada numa grade (para superfície 3D e curvas de nível na Etapa 5)."""
     X, Y = np.meshgrid(xs, ys)
     Z = np.zeros_like(X, dtype=np.float64)
-    for px, py in pontos:  # soma as gaussianas uma a uma: usa pouca memória
-        Z += np.exp(-((X - px) ** 2 + (Y - py) ** 2) / (2.0 * h * h))
-    return X, Y, Z / (2.0 * np.pi * h * h * len(pontos))
+    c = np.ones(len(pontos)) if massas is None else massas
+    for (px, py), ci in zip(pontos, c):  # uma gaussiana por vez: pouca memória
+        Z += ci * np.exp(-((X - px) ** 2 + (Y - py) ** 2) / (2.0 * h * h))
+    return X, Y, Z / (2.0 * np.pi * h * h * c.sum())
 
 
 def passo_mean_shift(x, pontos, h, massas=None):
