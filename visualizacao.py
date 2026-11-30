@@ -10,7 +10,9 @@ Uso:
   python visualizacao.py --exemplo              cena sintética (sem webcam)
   python visualizacao.py --luva magenta         webcam: ESPAÇO congela o quadro
   python visualizacao.py --imagem foto.png --luva verde
-Opções:  --h 25   largura de banda    --sem-janela   só salva os PNGs
+Opções:  --h 25      largura de banda mínima (cresce com o objeto)
+         --h-fixo    usa exatamente --h
+         --sem-janela  só salva os PNGs
 """
 import argparse
 import sys
@@ -216,7 +218,8 @@ def fig_largura_banda(plt, mascara_bruta, xs, ys, valores_h):
         ax.contourf(X, Y, Z, levels=12, cmap="Purples")
         ax.contour(X, Y, Z, levels=12, colors="#5b3a8c", linewidths=0.4)
         modas = encontrar_modas(pts, massas, h, xs, ys)
-        ax.plot(modas[:, 0], modas[:, 1], "*", color=DESTAQUE, ms=13, mec="white")
+        if len(modas):  # objeto minúsculo longe de todas as partidas: nenhuma
+            ax.plot(modas[:, 0], modas[:, 1], "*", color=DESTAQUE, ms=13, mec="white")
         estilo_eixo(ax, f"h = {h:g}  →  {len(modas)} moda(s) encontrada(s)")
         ax.set_xlim(xs[0], xs[-1])
         ax.set_ylim(ys[-1], ys[0])
@@ -256,7 +259,12 @@ def main():
     else:
         quadro, luva = quadro_webcam(), args.luva
 
-    bruta, limpa = mascaras_luvas(quadro, carregar_config())[luva]
+    config = carregar_config()
+    if args.exemplo:
+        # A cena sintética usa um verde "puro": não depende da calibração
+        # de quem está rodando (que pode ter faixas bem apertadas).
+        config["verde"]["faixas"] = [{"min": [40, 80, 80], "max": [85, 255, 255]}]
+    bruta, limpa = mascaras_luvas(quadro, config)[luva]
     pts, massas = preparar_pontos(limpa)
     xs, ys = grade(quadro.shape)
     # Mesmo h adaptativo do rastreamento: h cresce com o tamanho do objeto,
@@ -268,9 +276,12 @@ def main():
 
     print("Calculando a densidade na grade...")
     X, Y, Z = densidade_grade(pts, h, xs, ys, massas)
-    pesos = np.ones(len(pts)) if massas is None else massas
-    centroide = (pts * pesos[:, None]).sum(axis=0) / pesos.sum()
-    moda, _ = mean_shift(centroide, pts, h, tol=0.05, max_iter=300, massas=massas)
+    # A figura chama a moda de "máximo de f", então a subida parte do ponto
+    # mais alto da grade (não do centróide, que pode cair perto de um pico
+    # menor quando há várias manchas) e só refina a posição.
+    i, j = np.unravel_index(np.argmax(Z), Z.shape)
+    moda, _ = mean_shift([X[i, j], Y[i, j]], pts, h, tol=0.05, max_iter=300,
+                         massas=massas)
     f_moda = densidade(moda, pts, h, massas)
 
     PASTA_FIGURAS.mkdir(exist_ok=True)

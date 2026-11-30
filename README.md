@@ -71,7 +71,9 @@ pip install -r requirements.txt
 
    Gera: máscaras antes/depois, superfície 3D de f(x, y), curvas de nível com
    o campo ∇f e as subidas do Mean Shift, e o efeito de h no número de modas.
-   Use `--h 40` para mudar a largura de banda e `--sem-janela` para só salvar.
+   `--h 40` muda a largura de banda mínima (para objetos grandes o h cresce
+   com o tamanho, como no rastreamento); `--h-fixo` usa exatamente esse valor;
+   `--sem-janela` só salva os PNGs.
 
 > A calibração depende da iluminação: cada pessoa provavelmente vai precisar
 > recalibrar no próprio ambiente.
