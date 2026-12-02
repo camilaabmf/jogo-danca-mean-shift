@@ -21,6 +21,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from camera import abrir_camera, janela_fechada, ler_quadro
 from mascaras import carregar_config, mascaras_luvas, pixels_candidatos
 from meanshift import (RastreadorMeanShift, agrupar, densidade,
                        densidade_grade, mean_shift)
@@ -52,18 +53,19 @@ def quadro_exemplo():
 
 
 def quadro_webcam():
-    cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        sys.exit("Não foi possível abrir a webcam.")
+    cap = abrir_camera()
     print("ESPAÇO = congela o quadro    q = sair")
     quadro = None
     while True:
-        ok, frame = cap.read()
-        if not ok:
+        frame = ler_quadro(cap)
+        if frame is None:
             break
-        frame = cv2.flip(frame, 1)
         cv2.imshow("Escolha o quadro (ESPACO)", frame)
         tecla = cv2.waitKey(1) & 0xFF
+        # Clicar no X da janela também fecha o programa (sem isto o
+        # OpenCV recria a janela no próximo imshow e o laço nunca acaba).
+        if janela_fechada("Escolha o quadro (ESPACO)"):
+            break
         if tecla == ord(" "):
             quadro = frame
             break

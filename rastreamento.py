@@ -5,27 +5,22 @@ Teclas:  q = sair   + / - = aumenta/diminui a largura de banda h
          t = mostra/esconde a trajetória da subida de gradiente
          p = salva print
 """
-import sys
 import time
 
 import cv2
 import numpy as np
 
+from camera import abrir_camera, janela_fechada, ler_quadro
 from mascaras import carregar_config, mascaras_luvas, pixels_candidatos
 from meanshift import RastreadorMeanShift
 
-LARGURA, ALTURA = 640, 480
 PASSO_PIXELS = 2  # usa 1 de cada 2 pixels em x e y (4x menos pontos)
 COR = {"verde": (0, 255, 0), "magenta": (255, 0, 255)}
 
 
 def main():
     config = carregar_config()
-    cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        sys.exit("Não foi possível abrir a webcam.")
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, LARGURA)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, ALTURA)
+    cap = abrir_camera()
 
     rastreadores = {luva: RastreadorMeanShift(h=25.0, pixels_por_ponto=PASSO_PIXELS**2)
                     for luva in COR}
@@ -33,10 +28,10 @@ def main():
     fps, t_ant, n_print = 0.0, time.perf_counter(), 0
 
     while True:
-        ok, frame = cap.read()
-        if not ok:
+        frame = ler_quadro(cap)
+        if frame is None:
+            print("A webcam parou de enviar imagens.")
             break
-        frame = cv2.flip(frame, 1)
         mascaras = mascaras_luvas(frame, config)
 
         t0 = time.perf_counter()
@@ -71,6 +66,10 @@ def main():
         cv2.imshow("Rastreamento Mean Shift", frame)
 
         tecla = cv2.waitKey(1) & 0xFF
+        # Clicar no X da janela também fecha o programa (sem isto o
+        # OpenCV recria a janela no próximo imshow e o laço nunca acaba).
+        if janela_fechada("Rastreamento Mean Shift"):
+            break
         if tecla == ord("q"):
             break
         if tecla in (ord("+"), ord("=")):

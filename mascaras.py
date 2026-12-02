@@ -13,8 +13,21 @@ LUVAS = ("verde", "magenta")
 
 
 def carregar_config(caminho=CAMINHO_CONFIG):
-    with open(caminho, encoding="utf-8") as f:
-        return json.load(f)
+    """Lê as faixas HSV calibradas. Se o arquivo faltar ou estiver quebrado,
+    explica o que fazer em vez de mostrar um erro do Python."""
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            config = json.load(f)
+        for luva in LUVAS:
+            config[luva]["faixas"][0]["min"]
+        config["morfologia"]
+    except FileNotFoundError:
+        raise SystemExit(f"Não achei {Path(caminho).name}. Rode a calibração: "
+                         "python calibrar_hsv.py verde (e depois magenta).")
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError) as erro:
+        raise SystemExit(f"{Path(caminho).name} está inválido ({erro}). "
+                         "Recupere com: git checkout config_cores.json")
+    return config
 
 
 def salvar_config(config, caminho=CAMINHO_CONFIG):
@@ -36,13 +49,23 @@ def mascara_hsv(hsv, faixas):
     return mascara
 
 
-def limpar_mascara(mascara, tamanho_kernel=5, iter_erosao=1, iter_dilatacao=2):
-    """Erosão remove pontinhos de ruído; dilatação recupera o corpo da mão."""
+def limpar_mascara(mascara, tamanho_kernel=5, iter_erosao=1, iter_dilatacao=2,
+                   preencher_buracos=True):
+    """Erosão remove pontinhos de ruído; dilatação recupera o corpo da mão.
+
+    preencher_buracos: com uma lâmpada em cima, o brilho no meio da bola fica
+    quase branco (saturação baixa) e sai da máscara, deixando um BURACO. Tudo
+    o que está cercado pela cor do pano passa a contar como pano: cada mancha
+    é redesenhada cheia a partir do seu contorno externo.
+    """
     kernel = cv2.getStructuringElement(
         cv2.MORPH_ELLIPSE, (tamanho_kernel, tamanho_kernel)
     )
     m = cv2.erode(mascara, kernel, iterations=iter_erosao)
     m = cv2.dilate(m, kernel, iterations=iter_dilatacao)
+    if preencher_buracos:
+        contornos, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(m, contornos, -1, 255, thickness=cv2.FILLED)
     return m
 
 

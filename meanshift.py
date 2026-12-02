@@ -149,27 +149,60 @@ class RastreadorMeanShift:
         self.pixels_por_ponto = pixels_por_ponto
         self.h_efetivo = h
         self.posicao = None      # np.array([x, y]) ou None se a mão sumiu
+        self._area_mao = None    # área local da mancha rastreada (px reais)
         self.trajetoria = None   # última subida, para visualização
         self.iteracoes = 0
+
+    @property
+    def raio_mancha(self):
+        """Raio aproximado da mancha rastreada (px), tratando-a como um disco:
+        área = π r²  =>  r = √(área/π). 0 se a mão não está visível."""
+        if self.posicao is None or not self._area_mao:
+            return 0.0
+        return float(np.sqrt(self._area_mao / np.pi))
+
+    def _area_local(self, centro, pts, massas, h):
+        """Pixels reais da máscara a até 2h do centro: o tamanho da mancha
+        em volta daquele pico (e não de TODOS os pixels daquela cor)."""
+        perto = np.sum((pts - centro) ** 2, axis=1) <= (2 * h) ** 2
+        n = perto.sum() if massas is None else massas[perto].sum()
+        return float(n) * self.pixels_por_ponto
 
     def atualizar(self, pontos):
         """pontos: array (n, 2) com coordenadas (x, y) dos pixels da máscara."""
         area = len(pontos) * self.pixels_por_ponto
         if area < self.min_pixels:
             self.posicao, self.trajetoria, self.iteracoes = None, None, 0
+            self._area_mao = None
             return None
-        # Raiz da área ≈ lado da mancha; h acompanha o tamanho dela.
-        h = float(max(self.h, self.fator_h * np.sqrt(area)))
+        # Raiz da área ≈ lado da mancha; h acompanha o tamanho DA MÃO (a área
+        # local medida no quadro anterior). Usar a área total da cor faria um
+        # objeto da mesma cor no fundo inflar o h da mão.
+        if self.posicao is not None and self._area_mao:
+            area_ref = min(area, self._area_mao)
+        else:
+            area_ref = area
+        h = float(max(self.h, self.fator_h * np.sqrt(area_ref)))
         self.h_efetivo = h
         pts, massas = agrupar(pontos, self.max_pontos)
         centroide = pontos.mean(axis=0)
         # Sem posição anterior (início ou mão reapareceu): parte do centróide.
         x0 = self.posicao if self.posicao is not None else centroide
         moda, traj = mean_shift(x0, pts, h, self.tol, self.max_iter, massas)
-        # Se a posição anterior ficou longe de tudo, recomeça pelo centróide.
-        if densidade(moda, pts, h, massas) < 1e-12:
-            moda, traj = mean_shift(centroide, pts, h, self.tol,
-                                    self.max_iter, massas)
+        # "Segunda opinião": se a mão se moveu rápido, a subida a partir da
+        # posição anterior pode parar num pico pequeno (um ruído ou reflexo
+        # que ficou ali). Sobe também a partir do centróide; se cair num pico
+        # DIFERENTE e bem maior (4x a área), troca. Só "maior" não basta: um
+        # objeto da mesma cor no fundo, maior que a mão, roubaria o rastreio.
+        if self.posicao is not None:
+            moda2, traj2 = mean_shift(centroide, pts, h, self.tol,
+                                      self.max_iter, massas)
+            if np.linalg.norm(moda2 - moda) > h:
+                a1 = self._area_local(moda, pts, massas, h)
+                a2 = self._area_local(moda2, pts, massas, h)
+                if a1 < 0.25 * a2:
+                    moda, traj = moda2, traj2
+        self._area_mao = self._area_local(moda, pts, massas, h)
         self.posicao, self.trajetoria = moda, traj
         self.iteracoes = len(traj) - 1
         return moda

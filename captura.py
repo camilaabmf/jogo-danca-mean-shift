@@ -3,15 +3,14 @@
 Uso:  python captura.py
 Teclas:  q = sair   m = alterna exibição das máscaras   p = salva print (para os slides)
 """
-import sys
 import time
 
 import cv2
 import numpy as np
 
+from camera import abrir_camera, janela_fechada, ler_quadro
 from mascaras import carregar_config, mascaras_luvas
 
-LARGURA, ALTURA = 640, 480
 COR_DESENHO = {"verde": (0, 255, 0), "magenta": (255, 0, 255)}
 
 
@@ -23,22 +22,17 @@ def rotular(img, texto):
 
 def main():
     config = carregar_config()
-    cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        sys.exit("Não foi possível abrir a webcam.")
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, LARGURA)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, ALTURA)
+    cap = abrir_camera()
 
     mostrar_mascaras = True
     fps, t_anterior = 0.0, time.perf_counter()
     n_print = 0
 
     while True:
-        ok, frame = cap.read()
-        if not ok:
-            print("Falha ao ler quadro.")
+        frame = ler_quadro(cap)  # já espelhado e com 640 px de largura
+        if frame is None:
+            print("A webcam parou de enviar imagens.")
             break
-        frame = cv2.flip(frame, 1)  # espelho: mais natural para dançar
 
         mascaras = mascaras_luvas(frame, config)
 
@@ -66,6 +60,10 @@ def main():
             cv2.imshow("Mascaras (antes | depois)", painel)
 
         tecla = cv2.waitKey(1) & 0xFF
+        # Clicar no X da janela também fecha o programa (sem isto o
+        # OpenCV recria a janela no próximo imshow e o laço nunca acaba).
+        if janela_fechada("Webcam"):
+            break
         if tecla == ord("q"):
             break
         if tecla == ord("m"):

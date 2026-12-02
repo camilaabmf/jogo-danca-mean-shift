@@ -10,6 +10,7 @@ import sys
 import cv2
 import numpy as np
 
+from camera import abrir_camera, janela_fechada, ler_quadro
 from mascaras import LUVAS, carregar_config, limpar_mascara, preprocessar, salvar_config
 
 JANELA = "Calibracao HSV"
@@ -23,9 +24,7 @@ def main():
     config = carregar_config()
     faixa = config[luva]["faixas"][0]
 
-    cap = cv2.VideoCapture(0)
-    if not cap.isOpened():
-        sys.exit("Não foi possível abrir a webcam.")
+    cap = abrir_camera()  # mesma escala do jogo: a calibração vale igual
 
     cv2.namedWindow(JANELA)
     for i, canal in enumerate("HSV"):
@@ -34,10 +33,10 @@ def main():
         cv2.createTrackbar(f"{canal} max", JANELA, faixa["max"][i], maximo, lambda v: None)
 
     while True:
-        ok, frame = cap.read()
-        if not ok:
+        frame = ler_quadro(cap)
+        if frame is None:
+            print("A webcam parou de enviar imagens.")
             break
-        frame = cv2.flip(frame, 1)
         hsv = preprocessar(frame)
 
         lo = [cv2.getTrackbarPos(f"{c} min", JANELA) for c in "HSV"]
@@ -54,6 +53,10 @@ def main():
         cv2.imshow(JANELA, painel)
 
         tecla = cv2.waitKey(1) & 0xFF
+        # Clicar no X da janela também fecha o programa (sem isto o
+        # OpenCV recria a janela no próximo imshow e o laço nunca acaba).
+        if janela_fechada(JANELA):
+            break
         if tecla == ord("s"):
             config[luva]["faixas"][0] = {"min": lo, "max": hi}
             salvar_config(config)

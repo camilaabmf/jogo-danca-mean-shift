@@ -125,6 +125,47 @@ def teste_minimo_em_pixels_reais():
     print("OK  mínimo de pixels medido em pixels reais da imagem")
 
 
+def teste_rastreador_nao_fica_preso_em_ruido():
+    """Mão se move rápido para longe; perto da posição antiga sobrou um
+    reflexo pequeno da mesma cor. O rastreador deve seguir a mão."""
+    r = RastreadorMeanShift(h=25, pixels_por_ponto=4)
+    r.atualizar(retangulo(160, 260, 80, 80, passo=2))           # mão em ~(200, 300)
+    ruido = retangulo(224, 244, 12, 12, passo=2)                 # reflexo em ~(230, 250)
+    mao = retangulo(440, 240, 80, 80, passo=2)                   # mão foi para ~(480, 280)
+    pos = r.atualizar(np.vstack([mao, ruido]))
+    assert np.linalg.norm(pos - [479, 279]) < 5, pos
+    print(f"OK  rastreador segue a mão rápida e ignora o reflexo ({pos.round(0)})")
+
+
+def teste_objeto_da_mesma_cor_no_fundo():
+    """Um cartaz da mesma cor, MAIOR que a mão, parado no fundo: o rastreador
+    continua na mão e o h não incha com a área do cartaz."""
+    r = RastreadorMeanShift(h=25, pixels_por_ponto=4)
+    cartaz = retangulo(480, 40, 130, 130, passo=2)          # 16900 px
+    r.atualizar(retangulo(65, 265, 70, 70, passo=2))        # começa vendo a mão
+    erros = []
+    for k in range(40):
+        mx = 100 + 6 * k
+        pos = r.atualizar(np.vstack([retangulo(mx - 35, 265, 70, 70, passo=2), cartaz]))
+        erros.append(np.linalg.norm(pos - [mx - 1, 299]))
+    assert max(erros) < 2 and r.h_efetivo < 30, (max(erros), r.h_efetivo)
+    print(f"OK  cartaz da mesma cor no fundo não rouba o rastreio "
+          f"(maior erro {max(erros):.1f} px, h = {r.h_efetivo:.0f})")
+
+
+def teste_raio_da_mancha():
+    """Para uma bola (disco) de raio 60 px, r = √(área/π) ≈ 60."""
+    ys, xs = np.mgrid[0:480:2, 0:640:2]
+    disco = (xs - 320) ** 2 + (ys - 240) ** 2 <= 60 ** 2
+    pts = np.column_stack((xs[disco], ys[disco])).astype(np.float64)
+    r = RastreadorMeanShift(h=25, pixels_por_ponto=4)
+    for _ in range(3):
+        r.atualizar(pts)
+    assert abs(r.raio_mancha - 60) < 4, r.raio_mancha
+    assert RastreadorMeanShift().raio_mancha == 0.0          # ninguém visto ainda
+    print(f"OK  raio da bola estimado pela área: {r.raio_mancha:.1f} px (real 60)")
+
+
 def teste_agrupamento_preserva_resultado():
     """Agrupar em células (com massas) quase não muda f nem a moda."""
     pts = retangulo(200, 100, 80, 110)  # 8800 px > max_pontos
@@ -163,6 +204,9 @@ if __name__ == "__main__":
     teste_rastreador()
     teste_objeto_grande_sem_plato()
     teste_minimo_em_pixels_reais()
+    teste_rastreador_nao_fica_preso_em_ruido()
+    teste_objeto_da_mesma_cor_no_fundo()
+    teste_raio_da_mancha()
     teste_agrupamento_preserva_resultado()
     teste_sem_tremida()
     print("\nTodos os testes passaram.")
