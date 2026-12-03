@@ -8,8 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from estatisticas import (carregar_partidas, kde_1d, largura_silverman,
-                          moda_mean_shift_1d, resumo)
+from estatisticas import (carregar_partidas, descartadas, fig_evolucao, fig_fases,
+                          kde_1d, largura_silverman, moda_mean_shift_1d, resumo)
 
 rng = np.random.default_rng(0)
 
@@ -83,10 +83,31 @@ def teste_carregar_e_resumir():
     print("OK  partidas em ordem cronológica, --ultimas e resumo")
 
 
+def teste_reacao_impossivel_e_figuras():
+    """Reação < 0,15 s (artefato) fica fora das contas; a figura das fases
+    sai quando há partida em progressão e não sai quando não há."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    p = _partida(0, [0.07, 0.6, 0.8])
+    assert descartadas([p]) == 1
+    res = resumo([p])
+    assert res["reacao_melhor"] == 0.6 and np.isclose(res["reacao_media"], 0.7)
+    assert fig_fases(plt, [p]) is None                       # sem progressão
+    prog = _partida(0, [0.5, 0.6, 0.7, 0.9], erros=1)
+    for a, f in zip(prog["alvos"], ["facil", "facil", "normal", "dificil", "dificil"]):
+        a["fase"] = f
+    assert fig_fases(plt, [p, prog]) is not None
+    assert fig_evolucao(plt, [p, prog]) is not None
+    plt.close("all")
+    print("OK  reação impossível descartada; gráfico por fase e evolução por modo")
+
+
 if __name__ == "__main__":
     teste_kde_integra_1()
     teste_silverman()
     teste_moda_e_maximo_de_f()
     teste_moda_pega_o_pico_mais_alto()
     teste_carregar_e_resumir()
+    teste_reacao_impossivel_e_figuras()
     print("\nTodos os testes passaram.")

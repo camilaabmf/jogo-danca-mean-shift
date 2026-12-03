@@ -369,6 +369,24 @@ def teste_alvo_nasce_longe_da_borda_da_bola():
     print("OK  alvo nasce longe da BORDA das bolas (não dá acerto 'de graça')")
 
 
+def teste_bolas_enormes_pedem_para_se_afastar():
+    """Bolas tão grandes (jogador colado na câmera) que não sobra lugar justo:
+    o jogo NÃO cria um alvo já encostado; espera e avisa. Quando as bolas
+    diminuem, o alvo aparece normalmente e o tempo dele só começa aí."""
+    jogo = JogoReflexo(640, 360, regras_do_nivel("normal"), semente=1)
+    jogo.iniciar(0.0)
+    maos = {"verde": np.array([250.0, 200.0]), "magenta": np.array([390.0, 200.0])}
+    enormes = {"verde": 150.0, "magenta": 150.0}
+    for k in range(20):
+        assert jogo.atualizar(0.1 * k, maos, enormes) is None
+        assert jogo.alvo is None and jogo.aguardando_espaco
+    normais = {"verde": 30.0, "magenta": 30.0}
+    jogo.atualizar(2.1, maos, normais)
+    assert jogo.alvo is not None and not jogo.aguardando_espaco
+    assert jogo.alvo.inicio == 2.1 and not jogo.resultados
+    print("OK  bolas enormes: o jogo espera e pede para se afastar (sem alvo injusto)")
+
+
 if __name__ == "__main__":
     teste_acerto_mede_reacao()
     teste_borda_do_alvo()
@@ -390,4 +408,5 @@ if __name__ == "__main__":
     teste_bola_grande_encostando_no_alvo()
     teste_bola_grande_da_cor_errada_tambem_conta()
     teste_alvo_nasce_longe_da_borda_da_bola()
+    teste_bolas_enormes_pedem_para_se_afastar()
     print("\nTodos os testes passaram.")

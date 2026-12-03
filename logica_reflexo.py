@@ -152,6 +152,7 @@ class JogoReflexo:
                                   for nivel, _ in self.fases]
             self.regras = self._regras_fases[0]
         self._seq_fase = 0          # acertos seguidos DENTRO da fase atual
+        self.aguardando_espaco = False  # sem lugar justo p/ o alvo (bolas enormes)
         self.rng = np.random.default_rng(self.semente)
         self.alvo: Alvo | None = None
         self.resultados: list[Resultado] = []
@@ -216,11 +217,12 @@ class JogoReflexo:
                               np.linalg.norm(c - np.asarray(anterior)) > 0.25 * self.largura)
             if livre and d_certa > minimo_certa and longe_anterior:
                 return c
-            # Plano B se nada servir (bolas grandes, tela pequena): mantém o
-            # essencial e, entre esses, fica com o mais longe da mão certa.
-            nota = (1e6 if livre else 0) + min(d_certa, 1e5)
-            if nota > melhor_nota:
-                melhor, melhor_nota = c, nota
+            # Plano B se nada servir: mantém o essencial (não encostar em
+            # nenhuma bola) e, entre esses, fica com o mais longe da mão certa.
+            if livre and d_certa > melhor_nota:
+                melhor, melhor_nota = c, d_certa
+        # None = não existe lugar justo (bolas grandes demais para a tela):
+        # quem chamou deve esperar em vez de criar um alvo já encostado.
         return melhor
 
     def iniciar(self, t):
@@ -259,6 +261,14 @@ class JogoReflexo:
                                          mao_certa=posicoes.get(str(cor)),
                                          raios=[(raios or {}).get(c, 0.0) for c in CORES],
                                          raio_certa=(raios or {}).get(str(cor), 0.0))
+            if centro is None:
+                # Nenhum lugar livre: o jogador está perto demais da câmera (bolas
+                # enormes). Espera um pouco, sem gastar o tempo do alvo, e a
+                # tela pede para ele se afastar.
+                self.aguardando_espaco = True
+                self.proximo_em = t + 0.1
+                return None
+            self.aguardando_espaco = False
             # Só sorteia "enganoso" se o nível usa isso (não muda a sequência
             # aleatória dos outros níveis).
             enganoso = bool(self.regras.enganosos and

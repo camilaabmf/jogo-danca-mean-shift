@@ -1,6 +1,6 @@
 """Etapa 6: jogo de reflexo com as mãos rastreadas pelo Mean Shift.
 
-Uso:  python reflexo.py              (20 alvos: fácil -> normal -> difícil)
+Uso:  python reflexo.py              (30 alvos: 10 fáceis -> 10 normais -> 10 difíceis)
       python reflexo.py --dificuldade dificil    (um nível fixo: facil/normal/dificil)
       python reflexo.py --alvos 10 --limite 2.5
       python reflexo.py --camera 1      (outra webcam, ex.: USB)
@@ -34,6 +34,7 @@ from meanshift import RastreadorMeanShift
 from tela_reflexo import Tela, fundo, nota_da_partida
 
 PASSO_PIXELS = 2
+ALVOS_POR_FASE = 10  # progressão padrão: 10 fáceis + 10 normais + 10 difíceis
 JANELA = "Jogo de Reflexo"
 PASTA_RESULTADOS = Path(__file__).with_name("resultados")
 
@@ -78,7 +79,9 @@ def salvar_resultados(jogo):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--alvos", type=int, default=20, help="alvos por partida")
+    ap.add_argument("--alvos", type=int,
+                    help="alvos por partida (padrão: 30 na progressão = 10 por "
+                         "fase; 20 num nível fixo)")
     ap.add_argument("--dificuldade", default="progressao",
                     choices=["progressao", *DIFICULDADES],
                     help="progressao (padrão: fácil -> normal -> difícil) ou um "
@@ -90,6 +93,8 @@ def main():
     ap.add_argument("--camera", type=int, default=0,
                     help="número da webcam (1, 2... se houver mais de uma)")
     args = ap.parse_args()
+    if args.alvos is None:
+        args.alvos = ALVOS_POR_FASE * 3 if args.dificuldade == "progressao" else 20
     if args.alvos < 1 or (args.limite is not None and args.limite <= 0):
         sys.exit("Use --alvos 1 ou mais e --limite maior que 0.")
     progressao = args.dificuldade == "progressao"
@@ -182,6 +187,9 @@ def main():
         else:
             vis.maos(img, pos, raios_das_maos(rastreadores),
                      jogo.regras.fracao_bola if jogo else 0.5)
+            # Por cima de tudo (inclusive das bolas), para ser lido.
+            if estado == "jogando" and jogo.aguardando_espaco and jogo.alvo is None:
+                vis.aviso_afaste_se(img, t)
 
         # FPS no canto: se o jogo parecer "travado", mostra se é a câmera
         # (pouca luz faz a webcam entregar menos quadros por segundo).

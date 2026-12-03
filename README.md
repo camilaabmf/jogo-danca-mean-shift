@@ -79,7 +79,7 @@ pip install -r requirements.txt
 6. **Jogar** (fique onde as duas mãos apareçam na câmera):
 
    ```bash
-   python reflexo.py                        # 20 alvos, 2 s no começo
+   python reflexo.py                        # progressão: 30 alvos (10 por fase)
    python reflexo.py --alvos 10 --limite 2.5
    python reflexo.py --camera 1             # outra webcam (ex.: USB)
    python reflexo.py --dificuldade dificil  # nível fixo: facil, normal ou dificil
@@ -94,7 +94,7 @@ pip install -r requirements.txt
    - A cada acerto seguido o tempo-limite diminui (até 1 s); um erro volta
      ao tempo inicial.
    - Por padrão a partida é uma **progressão em 3 fases**: fácil → normal →
-     difícil (20 alvos = 6 + 7 + 7), com uma tela de transição entre elas.
+     difícil (30 alvos = 10 + 10 + 10), com uma tela de transição entre elas.
      O combo e os pontos continuam; no fim aparece o resultado de cada fase.
    - Níveis: **facil** (2,5 s, alvo grande), **normal** (1,4 s caindo até
      0,7 s, alvo longe da mão) e **dificil** (1,2 s até 0,55 s, alvo menor e
@@ -116,7 +116,9 @@ pip install -r requirements.txt
    Gera a distribuição do tempo de reação (histograma + KDE gaussiano 1D,
    com a moda achada pelo **mesmo Mean Shift**, agora em uma variável), o
    gráfico alvo a alvo da última partida com o tempo-limite, o mapa dos
-   alvos na tela e a evolução entre partidas.
+   alvos na tela, a evolução entre partidas (cor = tipo de partida) e os
+   acertos e tempos de reação em cada fase da progressão. Reações abaixo
+   de 0,15 s são descartadas (rápidas demais para um humano: artefato).
 
 8. **Testar o sistema inteiro sem webcam** (~15 s): vídeo sintético com
    panos dobrados, reflexo na bochecha, ruído, borrão e compressão; mede o

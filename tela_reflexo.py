@@ -280,18 +280,19 @@ class Tela:
         n = jogo.regras.total_alvos
         passo = min(30, 400 // max(n, 1))
         vao = 14 if jogo.fases else 0   # espaço extra entre as fases
+        r_bol = max(4, min(9, int(passo * 0.4)))  # com muitos alvos, bolinhas menores
         fase_de = [jogo.fase_do_alvo(k) if jogo.fases else 0 for k in range(n)]
         x0 = larg // 2 - (passo * (n - 1) + vao * fase_de[-1]) // 2
         for k in range(n):
             p = (x0 + k * passo + vao * fase_de[k], 40)
             if k < len(jogo.resultados):
                 cor = OK if jogo.resultados[k].acertou else ERRO
-                cv2.circle(img, p, 9, cor, -1, cv2.LINE_AA)
+                cv2.circle(img, p, r_bol, cor, -1, cv2.LINE_AA)
             elif k == len(jogo.resultados) and jogo.alvo is not None:
-                raio = int(9 + 3 * (0.5 + 0.5 * np.sin(t * 8)))
+                raio = int(r_bol + 3 * (0.5 + 0.5 * np.sin(t * 8)))
                 cv2.circle(img, p, raio, BRANCO, 2, cv2.LINE_AA)
             else:
-                cv2.circle(img, p, 6, CINZA_ESCURO, -1, cv2.LINE_AA)
+                cv2.circle(img, p, max(3, r_bol - 3), CINZA_ESCURO, -1, cv2.LINE_AA)
         if jogo.fases:
             # Durante a transição já mostra a fase que vai começar.
             f = jogo.fase
@@ -432,8 +433,12 @@ class Tela:
             cy = y0 + 240 + (k // 2) * 75
             texto(img, valor, cy, 1.05, BRANCO, x=cx, grossura=2)
             texto(img, rotulo, cy + 24, 0.5, CINZA, x=cx, grossura=1)
-        # mini-histograma dos tempos de reação
-        self._histograma(img, reacoes, x0 + 60, y0 + 400, x1 - 60, y0 + 520)
+        # Mini-histograma dos tempos de reação, só se couber entre os números
+        # e os botões (numa webcam 16:9 a tela tem 540 px de altura e não cabe;
+        # o gráfico completo está em estatisticas.py).
+        topo_hist, base_hist = y0 + 400, min(y0 + 520, y1 - 95)
+        if base_hist - topo_hist >= 60:
+            self._histograma(img, reacoes, x0 + 60, topo_hist, x1 - 60, base_hist)
         texto(img, "r  jogar de novo        q  sair", y1 - 45, 0.8, BRANCO, grossura=2)
         if caminho:
             texto(img, f"salvo em {caminho}", y1 - 15, 0.45, CINZA, grossura=1)
@@ -458,6 +463,17 @@ class Tela:
             if s <= bordas[-1]:
                 x = int(x0 + (x1 - x0) * s / bordas[-1])
                 texto(img, f"{s:.1f}s", y1 + 20, 0.45, CINZA, x=x, grossura=1)
+
+    def aviso_afaste_se(self, img, t):
+        """Bolas tão grandes (perto da câmera) que não sobra lugar justo para o
+        alvo: pede para o jogador se afastar."""
+        alt, larg = img.shape[:2]
+        cy = alt // 2
+        cartao(img, larg // 2 - 300, cy - 55, larg // 2 + 300, cy + 55, alpha=0.8, borda=ALERTA)
+        pisca = ALERTA if int(t * 3) % 2 else AMARELO
+        texto(img, "AFASTE-SE UM POUCO DA CAMERA", cy - 5, 1.0, pisca, grossura=3)
+        texto(img, "as bolas estao grandes demais: nao sobra lugar para o alvo",
+              cy + 30, 0.55, CINZA, grossura=1)
 
     def fps(self, img, valor):
         cor = CINZA if valor >= 20 else ALERTA

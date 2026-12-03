@@ -9,6 +9,7 @@ Lê os arquivos salvos pelo reflexo.py em resultados/ e gera figuras
   estat_3_mapa.png        onde ficaram os alvos na tela: acertos coloridos pelo
                           tempo de reação e erros marcados
   estat_4_evolucao.png    média e aproveitamento partida a partida (se houver 2+)
+  estat_5_fases.png       acertos e tempo de reação em cada fase da progressão
 
 Uso:
   python estatisticas.py                    todas as partidas de resultados/
@@ -67,8 +68,30 @@ def carregar_partidas(pasta, ultimas=None):
     return partidas[-ultimas:] if ultimas else partidas
 
 
+# Tempo de reação humano visual-motor nunca fica abaixo de ~0,15 s; um valor
+# menor é artefato de detecção (ex.: alvo nascendo encostado numa bola grande,
+# antes dessa correção existir), não reflexo. Fica fora das contas.
+REACAO_MINIMA = 0.15
+
+
+def reacoes_validas(alvos):
+    return [a["reacao"] for a in alvos if a["acertou"] and a["reacao"] >= REACAO_MINIMA]
+
+
 def tempos_de_reacao(partidas):
-    return np.array([a["reacao"] for p in partidas for a in p["alvos"] if a["acertou"]])
+    return np.array([r for p in partidas for r in reacoes_validas(p["alvos"])])
+
+
+def descartadas(partidas):
+    return sum(a["acertou"] and a["reacao"] < REACAO_MINIMA for p in partidas for a in p["alvos"])
+
+
+def modo_da_partida(p):
+    """'progressão' ou o nível fixo, para não misturar partidas diferentes."""
+    if any(a.get("fase") for a in p["alvos"]):
+        return "progressão"
+    r = p.get("regras", {})
+    return f"nível fixo ({r.get('limite_inicial', '?')} s)"
 
 
 # --------------------------------------------------------------------------
@@ -118,7 +141,7 @@ def resumo(partidas):
                 "reacao_melhor": float(r.min()), "h": h,
                 "reacao_moda": float(moda_mean_shift_1d(r, h))}
         for cor in COR_MAO:
-            rc = [a["reacao"] for a in alvos if a["acertou"] and a["cor"] == cor]
+            rc = reacoes_validas([a for a in alvos if a["cor"] == cor])
             out[f"reacao_media_{cor}"] = float(np.mean(rc)) if rc else None
     return out
 
@@ -210,22 +233,69 @@ def fig_mapa(plt, partidas, largura=640, altura=480):
     return fig
 
 
+CORES_MODO = ["#4b2e83", "#e08a00", "#2a9d8f", "#888888"]
+
+
 def fig_evolucao(plt, partidas):
     ns = np.arange(1, len(partidas) + 1)
-    medias = [p["estatisticas"]["reacao_media"] for p in partidas]
-    aprov = [100 * p["estatisticas"]["aproveitamento"] for p in partidas]
+    medias = [np.mean(r) if (r := reacoes_validas(p["alvos"])) else np.nan for p in partidas]
+    aprov = [100 * sum(a["acertou"] for a in p["alvos"]) / max(len(p["alvos"]), 1)
+             for p in partidas]
+    modos = [modo_da_partida(p) for p in partidas]
+    cor_modo = {m: CORES_MODO[k % len(CORES_MODO)] for k, m in enumerate(dict.fromkeys(modos))}
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2))
-    a1.plot(ns, [m if m is not None else np.nan for m in medias], "-o", color="#4b2e83", lw=2)
+    a1.plot(ns, medias, "-", color="#cccccc", lw=1.5, zorder=1)
+    for m, c in cor_modo.items():
+        idx = [k for k, mm in enumerate(modos) if mm == m]
+        a1.scatter(ns[idx], np.array(medias)[idx], s=60, color=c, zorder=2, label=m)
+        a2.bar(ns[idx], np.array(aprov)[idx], color=c, width=0.6, label=m)
+    a1.legend(fontsize=8, frameon=False)
     a1.set_xlabel("partida")
     a1.set_ylabel("tempo de reação médio (s)")
     estilo(a1, "Tempo de reação médio por partida")
-    a2.bar(ns, aprov, color="#9a8fd0", width=0.6)
     a2.set_ylim(0, 100)
     a2.set_xlabel("partida")
     a2.set_ylabel("aproveitamento (%)")
     estilo(a2, "Aproveitamento por partida")
     for ax in (a1, a2):
         ax.set_xticks(ns)
+    fig.tight_layout()
+    return fig
+
+
+NOME_FASE = {"facil": "fácil", "normal": "normal", "dificil": "difícil"}
+COR_FASE = {"facil": "#3aa655", "normal": "#e0a800", "dificil": "#d1495b"}
+
+
+def fig_fases(plt, partidas):
+    """Modo progressão: acertos e tempo de reação em cada fase (mostra que a
+    dificuldade sobe de verdade). None se não há partida em progressão."""
+    alvos = [a for p in partidas for a in p["alvos"] if a.get("fase")]
+    if not alvos:
+        return None
+    fases = [f for f in ("facil", "normal", "dificil") if any(a["fase"] == f for a in alvos)]
+    n_prog = sum(any(a.get("fase") for a in p["alvos"]) for p in partidas)
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.2))
+    for k, f in enumerate(fases):
+        af = [a for a in alvos if a["fase"] == f]
+        ac = 100 * sum(a["acertou"] for a in af) / len(af)
+        a1.bar(k, ac, color=COR_FASE[f], width=0.6)
+        a1.text(k, ac + 2, f"{ac:.0f}%\n({sum(a['acertou'] for a in af)}/{len(af)})",
+                ha="center", fontsize=9, color=TINTA)
+        r = reacoes_validas(af)
+        if r:  # cada acerto é um ponto; a barra preta é a média
+            x = k + np.random.default_rng(k).uniform(-0.18, 0.18, len(r))
+            a2.scatter(x, r, s=18, color=COR_FASE[f], alpha=0.6)
+            a2.plot([k - 0.28, k + 0.28], [np.mean(r)] * 2, color=TINTA, lw=2.5)
+            a2.text(k + 0.32, np.mean(r), f"{np.mean(r):.2f} s", va="center", fontsize=9)
+    for ax in (a1, a2):
+        ax.set_xticks(range(len(fases)))
+        ax.set_xticklabels([NOME_FASE[f] for f in fases])
+    a1.set_ylim(0, 115)
+    a1.set_ylabel("acertos (%)")
+    estilo(a1, f"Acertos por fase ({n_prog} partida(s) em progressão)")
+    a2.set_ylabel("tempo de reação (s)")
+    estilo(a2, "Tempo de reação por fase (pontos = acertos)")
     fig.tight_layout()
     return fig
 
@@ -246,6 +316,9 @@ def main():
 
     print(f"{res['partidas']} partida(s), {res['alvos']} alvos, "
           f"{res['acertos']} acertos ({100 * res['aproveitamento']:.0f}%)")
+    if (n := descartadas(partidas)):
+        print(f"[aviso] {n} tempo(s) de reação abaixo de {REACAO_MINIMA} s ignorado(s): "
+              "rápido demais para um humano, é artefato de detecção")
     if "reacao_media" not in res:
         print("Nenhum acerto ainda: a distribuição do tempo de reação fica de fora.")
     else:
@@ -269,6 +342,9 @@ def main():
     figuras["estat_3_mapa"] = fig_mapa(plt, partidas)
     if len(partidas) >= 2:
         figuras["estat_4_evolucao"] = fig_evolucao(plt, partidas)
+    f5 = fig_fases(plt, partidas)
+    if f5 is not None:
+        figuras["estat_5_fases"] = f5
     PASTA_FIGURAS.mkdir(exist_ok=True)
     for nome, fig in figuras.items():
         fig.savefig(PASTA_FIGURAS / f"{nome}.png", dpi=150)
